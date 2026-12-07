@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Chat Node.js</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 500px;
+      margin: 30px auto;
+    }
+
+    #chat {
+      border: 1px solid #ccc;
+      height: 300px;
+      overflow-y: auto;
+      padding: 10px;
+      margin: 10px 0;
+      background: #f9f9f9;
+    }
+
+    input,
+    button {
+      padding: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <h2>Chat Node.js Puro</h2>
+  <input id="author" value="Navegador 1" />
+  <div id="chat"></div>
+  <input id="text" placeholder="Digite sua mensagem..." style="width: 70%;" />
+  <button onclick="sendMessage()">Enviar</button>
+
+  <script>
+    async function sendMessage() {
+      const author = document.getElementById('author').value;
+      const input = document.getElementById('text');
+      if (!input.value.trim()) return;
+
+      await fetch('/send', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({author, text: input.value})
+      });
+
+      input.value = '';
+      loadMessages();
+    }
+
+    document.getElementById('text').addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        sendMessage();
+      }
+    });
+
+    async function loadMessages() {
+      const res = await fetch('/messages');
+      const list = await res.json();
+      const chat = document.getElementById('chat');
+      document.getElementById('chat').innerHTML = list
+        .map(m => `<p><strong>${m.author}:</strong> ${m.text}</p>`)
+        .join('');
+
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    setInterval(loadMessages, 1000);
+    loadMessages();
+  </script>
+</body>
+
+</html>
