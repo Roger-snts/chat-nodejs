@@ -1,47 +1,40 @@
-const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { Server } = require('socket.io');
+const express = require('express'); 
 const Enviador = require('../Services/Enviar/enviador');
 const Recebedor = require('../Services/Receber/recebedor');
 
-const messages = [];
-const enviar = new Enviador({ messageHistory: messages });
-const receber = new Recebedor({ messageHistory: messages });
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server);
 
-enviar.send('Sistema', 'Inicializado com Sucesso!');
+// Ensina o Express a ler JSON's nas requisições (body)
+app.use(express.json());
+app.use(express.static('public'));
 
-const server = http.createServer((req, res) => {
-    if (req.method === 'GET' && req.url === '/'){
-        const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'));
-        res.writeHead(200, { 'Content-Type' : 'text/html; charset=utf-8' });
-        
-        return res.end(html);
-    }
+const historyPath = path.join(__dirname, '..', 'messages.json');
+const enviar = new Enviador({ filePath: historyPath });
+const receber = new Recebedor({ filePath: historyPath });
 
-    if (req.method === 'GET' && req.url === '/messages') {
-        const list =  receber.getAll();
-        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8'});
-        
-        return res.end(JSON.stringify(list));
-    }
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'index.html'));
+});
 
-    if (req.method === 'POST' && req.url === '/send'){
-        let body = '';
+app.get('/messages', (req, res) => {
+    const list = receber.getAll();
+    res.json(list);
+});
 
-        req.on('data', stream => {
-            body += stream.toString();
-        })
+app.post('/send', (req, res) => {
+    const { author, text } = req.body;
+    enviar.send(author, text);
+    io.emit('nova_mensagem', { author, text });
+    res.status(201).json({ status: 'Mensagem enviada!' });
+});
 
-        req.on('end', () => {
-            const { author, text } = JSON.parse(body);
-            enviar.send(author, text);
-
-            res.writeHead(201, { 'Content-Type' : 'application/json; charset=utf-8' });
-            res.end(JSON.stringify({ status: 'Mensagem enviada!' }))
-        })
-        
-        return;
-    }
+io.on('connection', (socket) => {
+    console.log('Novo usuário conectado: ', socket.id);
 });
 
 server.listen(3000, () => {

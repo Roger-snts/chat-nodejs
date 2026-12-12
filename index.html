@@ -34,7 +34,32 @@
   <input id="text" placeholder="Digite sua mensagem..." style="width: 70%;" />
   <button onclick="sendMessage()">Enviar</button>
 
+
+  <!-- Importa o cliente do Socket.io -->
+  <script src="/socket.io/socket.io.js"></script>
+
   <script>
+    const socket = io();
+    const chat = document.getElementById('chat');
+
+    function renderMessage(msg) {
+      const item = document.createElement('div');
+      item.innerHTML = `<strong>${msg.author}:</strong> ${msg.text}`;
+      chat.appendChild(item);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function loadMessages() {
+      const response = await fetch('/messages');
+      const messages = await response.json();
+      chat.innerHTML = '';
+      messages.forEach(renderMessage);
+    }
+
+    socket.on('nova_mensagem', (msg) => {
+      renderMessage(msg);
+    });
+
     async function sendMessage() {
       const author = document.getElementById('author').value;
       const input = document.getElementById('text');
@@ -42,12 +67,11 @@
 
       await fetch('/send', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({author, text: input.value})
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ author, text: input.value })
       });
 
       input.value = '';
-      loadMessages();
     }
 
     document.getElementById('text').addEventListener('keydown', function (event) {
@@ -56,18 +80,6 @@
       }
     });
 
-    async function loadMessages() {
-      const res = await fetch('/messages');
-      const list = await res.json();
-      const chat = document.getElementById('chat');
-      document.getElementById('chat').innerHTML = list
-        .map(m => `<p><strong>${m.author}:</strong> ${m.text}</p>`)
-        .join('');
-
-      chat.scrollTop = chat.scrollHeight;
-    }
-
-    setInterval(loadMessages, 1000);
     loadMessages();
   </script>
 </body>

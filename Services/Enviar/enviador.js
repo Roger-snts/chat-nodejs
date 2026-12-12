@@ -1,10 +1,18 @@
+const fs = require('fs');
+
 class Enviar {
-    constructor({ messageHistory }) {
-        this.messageHistory = messageHistory;
+    constructor({ filePath }) {
+        this.filePath = filePath;
     }
 
     send(author, text) {
-        this.messageHistory.push({ author, text });
+        let history = [];
+        if (fs.existsSync(this.filePath)) {
+            const data = fs.readFileSync(this.filePath, 'utf-8');
+            history = JSON.parse(data);
+        }
+        history.push({ author, text });
+        fs.writeFileSync(this.filePath, JSON.stringify(history, null, 2));
     }
 }
 
